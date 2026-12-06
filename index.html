@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test EKG — Kryteria zawału, przerostów i zaburzeń</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-hover: #26354d;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-dark: #0284c7;
+      --ok-bg: rgba(34, 197, 94, 0.16);
+      --ok-border: #22c55e;
+      --err-bg: rgba(239, 68, 68, 0.16);
+      --err-border: #ef4444;
+      --warn-bg: rgba(245, 158, 11, 0.15);
+      --warn-border: #f59e0b;
+      --border: #334155;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 24px 16px 64px;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 28px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 1.75rem;
+      color: #fff;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.95rem;
+      margin: 0 0 16px;
+    }
+
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .btn {
+      background: var(--accent-dark);
+      color: #fff;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.05s;
+    }
+
+    .btn:hover {
+      background: var(--accent);
+      color: #0f172a;
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn-secondary {
+      background: #334155;
+      color: var(--text);
+    }
+
+    .btn-secondary:hover {
+      background: #475569;
+      color: #fff;
+    }
+
+    .score-pill {
+      background: #1e293b;
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    .section-title {
+      margin: 36px 0 16px;
+      padding: 10px 14px;
+      background: linear-gradient(90deg, rgba(56, 189, 248, 0.15), transparent);
+      border-left: 4px solid var(--accent);
+      font-size: 1.25rem;
+      border-radius: 0 8px 8px 0;
+    }
+
+    .question-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 18px;
+      transition: border-color 0.2s;
+    }
+
+    .question-card.solved-perfect {
+      border-color: var(--ok-border);
+    }
+
+    .question-card.solved-partial {
+      border-color: var(--err-border);
+    }
+
+    .q-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .q-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .q-hint {
+      font-size: 0.88rem;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .options-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .option-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 11px 14px;
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+      user-select: none;
+    }
+
+    .option-item:hover:not(.locked) {
+      background: var(--card-hover);
+      border-color: #64748b;
+    }
+
+    .option-item.selected {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+    }
+
+    .option-item.locked {
+      cursor: default;
+    }
+
+    .option-item.correct-picked {
+      background: var(--ok-bg);
+      border-color: var(--ok-border);
+    }
+
+    .option-item.wrong-picked {
+      background: var(--err-bg);
+      border-color: var(--err-border);
+    }
+
+    .option-item.missed-correct {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+      border-style: dashed;
+    }
+
+    .option-item input[type="checkbox"] {
+      margin-top: 3px;
+      accent-color: var(--accent);
+      width: 17px;
+      height: 17px;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    /* Siatka 12 odprowadzeń */
+    .leads-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    @media (max-width: 600px) {
+      .leads-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    .lead-btn {
+      padding: 10px 6px;
+      text-align: center;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.15s;
+    }
+
+    .lead-btn:hover:not(.locked) {
+      background: var(--card-hover);
+      border-color: #64748b;
+    }
+
+    .lead-btn.selected {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .lead-btn.locked {
+      cursor: default;
+    }
+
+    .lead-btn.correct-picked {
+      background: var(--ok-bg);
+      border-color: var(--ok-border);
+      color: #86efac;
+    }
+
+    .lead-btn.wrong-picked {
+      background: var(--err-bg);
+      border-color: var(--err-border);
+      color: #fca5a5;
+    }
+
+    .lead-btn.missed-correct {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+      border-style: dashed;
+      color: #fde047;
+    }
+
+    .feedback-box {
+      margin-top: 14px;
+      padding: 13px 15px;
+      border-radius: 8px;
+      font-size: 0.92rem;
+      display: none;
+    }
+
+    .feedback-box.visible {
+      display: block;
+    }
+
+    .feedback-box.ok {
+      background: var(--ok-bg);
+      border: 1px solid var(--ok-border);
+    }
+
+    .feedback-box.err {
+      background: var(--err-bg);
+      border: 1px solid var(--err-border);
+    }
+
+    .feedback-title {
+      font-weight: 700;
+      margin-bottom: 6px;
+      display: block;
+    }
+
+    .feedback-box ul {
+      margin: 6px 0 0;
+      padding-left: 20px;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 4px;
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+
+    .badge-ok {
+      background: var(--ok-border);
+      color: #052e16;
+    }
+
+    .badge-err {
+      background: var(--err-border);
+      color: #fff;
+    }
+
+    .badge-miss {
+      background: var(--warn-border);
+      color: #1c1917;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Kryteria EKG — Test sprawdzający</h1>
+      <p class="subtitle">
+        W pytaniach wielokrotnego wyboru test sprawdza odpowiedź automatycznie po zaznaczeniu wymaganej liczby podpunktów. W lokalizacjach zawału zaznacz odprowadzenia i kliknij „Sprawdź”.
+      </p>
+      <div class="controls-bar">
+        <span class="score-pill" id="scoreDisplay">Ukończono: 0 / 16</span>
+        <button class="btn" onclick="resetQuiz()">Resetuj i przetasuj ponownie</button>
+      </div>
+    </header>
+
+    <main id="quizContainer"></main>
+  </div>
+
+  <script>
+    const ALL_LEADS = ["I", "II", "III", "aVR", "aVL", "aVF", "V1", "V2", "V3", "V4", "V5", "V6"];
+
+    const QUIZ_DATA = [
+      // DZIAŁ 1: EWOLUCJA ZAWAŁU
+      {
+        section: "Dział 1: Ewolucja zawału",
+        type: "multi",
+        title: "Ewolucja zawału — II. Pierwsza, druga i trzecia doba (zawał podwsierdziowy / niepełnościenny)",
+        explanation:
+          "W fazie II (1.–3. doba) martwica nie obejmuje całej grubości ściany: nie pojawia się patologiczny załamek Q, odcinek ST wraca zwykle do linii izoelektrycznej, załamek T staje się głęboki, symetryczny i odwrócony, a załamek R pozostaje widoczny (może nieco maleć).",
+        options: [
+          { text: "Załamek T głęboki, symetryczny i odwrócony.", correct: true },
+          { text: "Patologiczny załamek Q nieobecny.", correct: true },
+          { text: "Odcinek ST zwykle wraca do poziomu linii izoelektrycznej.", correct: true },
+          { text: "Załamek R widoczny, może nieco maleć.", correct: true },
+          { text: "Obecny głęboki patologiczny załamek Q lub zespół QS (brak załamka R).", correct: false },
+          { text: "Załamek T wysoki, spiczasty i dodatni o skróconym czasie trwania.", correct: false },
+          { text: "Przetrwałe, kopulaste uniesienie odcinka ST z całkowitym zanikiem załamka R.", correct: false }
+        ]
+      },
+      {
+        section: "Dział 1: Ewolucja zawału",
+        type: "multi",
+        title: "Ewolucja zawału — III. Po kilku tygodniach lub miesiącach (po zawale podwsierdziowym)",
+        explanation:
+          "W fazie III w obszarze podwsierdziowym obecne jest jedynie niewielkie zwłóknienie: załamek T stopniowo wraca do normy (rzadziej pozostaje ujemny), a patologiczny załamek Q jest nieobecny.",
+        options: [
+          { text: "Załamek T stopniowo powraca do normy, rzadziej pozostaje ujemny.", correct: true },
+          { text: "Patologiczny załamek Q nieobecny.", correct: true },
+          { text: "Najczęściej obecny patologiczny załamek Q lub zespół QS.", correct: false },
+          { text: "Przetrwałe uniesienie odcinka ST świadczące o wytworzeniu tętniaka.", correct: false },
+          { text: "Załamek T głęboki, symetryczny i odwrócony w każdym przypadku.", correct: false }
+        ]
+      },
+      {
+        section: "Dział 1: Ewolucja zawału",
+        type: "multi",
+        title: "Ewolucja zawału — IV. Po kilku dniach (zawał pełnościenny)",
+        explanation:
+          "W fazie IV obszar martwicy obejmuje całą grubość ściany serca: pojawia się patologiczny załamek Q lub zespół QS (brak załamka R), załamek T jest odwrócony, głęboki i symetryczny, a odcinek ST znajduje się w linii izoelektrycznej.",
+        options: [
+          { text: "Patologiczny załamek Q lub zespół QS (brak załamka R).", correct: true },
+          { text: "Odwrócony, głęboki i symetryczny załamek T.", correct: true },
+          { text: "Odcinek ST w linii izoelektrycznej.", correct: true },
+          { text: "Patologiczny załamek Q nieobecny, załamek R dobrze zachowany.", correct: false },
+          { text: "Znaczne skośne obniżenie odcinka ST z niesymetrycznym załamkiem T.", correct: false },
+          { text: "Załamek T stopniowo powraca do normy i staje się dodatni.", correct: false }
+        ]
+      },
+      {
+        section: "Dział 1: Ewolucja zawału",
+        type: "multi",
+        title: "Ewolucja zawału — V. Po kilku tygodniach lub miesiącach (blizna pozawałowa)",
+        explanation:
+          "W fazie V tkanka mięśniowa zostaje zastąpiona blizną łącznotkankową: najczęściej utrzymuje się patologiczny załamek Q lub zespół QS, załamek T jest odwrócony (zwykle mniej głęboki), załamek R może pojawić się ponownie, a przy wytworzeniu tętniaka utrzymuje się przetrwałe uniesienie ST.",
+        options: [
+          { text: "Najczęściej obecny patologiczny załamek Q lub zespół QS.", correct: true },
+          { text: "Załamek T odwrócony, zwykle mniej głęboki.", correct: true },
+          { text: "Załamek R może pojawić się ponownie.", correct: true },
+          { text: "Jeżeli wytworzył się tętniak występuje przetrwałe uniesienie odcinka ST.", correct: true },
+          { text: "Patologiczny załamek Q całkowicie zanika u wszystkich pacjentów.", correct: false },
+          { text: "Załamek T staje się wyraźnie głębszy i bardziej spiczasty niż w fazie IV.", correct: false },
+          { text: "Odcinek ST zawsze ulega głębokiemu obniżeniu poniżej linii izoelektrycznej.", correct: false }
+        ]
+      },
+
+      // DZIAŁ 2: LOKALIZACJE ZAWAŁU I ZAWAŁ PODWSIERDZIOWY
+      {
+        section: "Dział 2: Lokalizacja zawału i zawał podwsierdziowy",
+        type: "leads",
+        title: "Zawał przedniej ściany serca",
+        explanation: "Zmiany typowe dla zawału przedniej ściany serca występują w odprowadzeniach V3 i V4.",
+        correctLeads: ["V3", "V4"]
+      },
+      {
+        section: "Dział 2: Lokalizacja zawału i zawał podwsierdziowy",
+        type: "multi",
+        title: "Zawał podwsierdziowy — I. Pierwsza doba",
+        explanation:
+          "W pierwszej dobie zawału podwsierdziowego mięsień w okolicy podwsierdziowej jest niedokrwiony lub uszkodzony (brak martwicy), a jedynym kryterium w EKG jest uniesienie lub obniżenie odcinka ST.",
+        options: [
+          { text: "Uniesienie lub obniżenie odcinka ST.", correct: true },
+          { text: "Obecny głęboki, patologiczny załamek Q.", correct: false },
+          { text: "Zespół QS z całkowitym brakiem załamka R.", correct: false },
+          { text: "Poszerzenie i spłaszczenie załamka P z wydłużeniem odstępu PQ.", correct: false }
+        ]
+      },
+      {
+        section: "Dział 2: Lokalizacja zawału i zawał podwsierdziowy",
+        type: "leads",
+        title: "Zawał przednio-boczny",
+        explanation: "Zmiany typowe dla zawału przednio-bocznego występują w odprowadzeniach I, aVL, V4, V5 i V6.",
+        correctLeads: ["I", "aVL", "V4", "V5", "V6"]
+      },
+      {
+        section: "Dział 2: Lokalizacja zawału i zawał podwsierdziowy",
+        type: "leads",
+        title: "Zawał przednio-przegrodowy",
+        explanation: "Zmiany typowe dla zawału przednio-przegrodowego występują w odprowadzeniach V1, V2 i V3.",
+        correctLeads: ["V1", "V2", "V3"]
+      },
+      {
+        section: "Dział 2: Lokalizacja zawału i zawał podwsierdziowy",
+        type: "leads",
+        title: "Zawał dolnej ściany serca",
+        explanation: "Zmiany typowe dla zawału dolnej ściany serca występują w odprowadzeniach II, III i aVF.",
+        correctLeads: ["II", "III", "aVF"]
+      },
+      {
+        section: "Dział 2: Lokalizacja zawału i zawał podwsierdziowy",
+        type: "leads",
+        title: "Zawał rozległy przedni",
+        explanation: "Zmiany typowe dla zawału rozległego przedniego występują w odprowadzeniach od V1 do V6 oraz I i aVL.",
+        correctLeads: ["I", "aVL", "V1", "V2", "V3", "V4", "V5", "V6"]
+      },
+      {
+        section: "Dział 2: Lokalizacja zawału i zawał podwsierdziowy",
+        type: "multi",
+        title: "Zawał tylnej ściany serca",
+        explanation:
+          "Zawał tylny rozpoznaje się pośrednio przez „efekt lustra” w odprowadzeniach przednich V1 i V2: wysokie załamki R (lustrzane odbicie załamków Q) oraz obniżenie odcinka ST.",
+        options: [
+          { text: "Wysokie załamki R w odprowadzeniach V1 i V2.", correct: true },
+          { text: "Obniżenie odcinka ST w odprowadzeniach V1 i V2.", correct: true },
+          { text: "Patologiczne załamki Q oraz uniesienie ST w odprowadzeniach V1 i V2.", correct: false },
+          { text: "Wysokie załamki R i uniesienie ST w odprowadzeniach II, III i aVF.", correct: false },
+          { text: "Głębokie załamki S w odprowadzeniach V5 i V6 z uniesieniem ST w aVR.", correct: false }
+        ]
+      },
+
+      // DZIAŁ 3: PRZEROSTY, ZABURZENIA ELEKTROLITOWE I STYMULACJA
+      {
+        section: "Dział 3: Przerosty jam serca, zaburzenia elektrolitowe i stymulacja",
+        type: "multi",
+        title: "Przerost lewej komory (LVH)",
+        explanation:
+          "Kryteria LVH obejmują wysoką amplitudę R (V5/V6 > 26 mm lub I, II, III > 20 mm), wskaźnik Sokołowa-Lyona (S w V1 + R w V5/V6 > 35 mm), skośne obniżenie ST z ujemnym niesymetrycznym lub ujemno-dodatnim T w V5, V6, I, aVL oraz opóźniony zwrot ujemny > 0,05 s w V5, V6.",
+        options: [
+          { text: "Załamek R w odprowadzeniach V5 lub V6 większy od 26 mm, lub w odprowadzeniach I, II, III większy od 20 mm.", correct: true },
+          { text: "Suma załamka S w odprowadzeniu V1 i załamka R w odprowadzeniu V5 lub V6 większa od 35 mm.", correct: true },
+          { text: "Odcinek ST obniżony skośnie do dołu, załamek T ujemny niesymetryczny lub ujemno-dodatni w odprowadzeniach V5, V6 oraz kończynowych I i aVL.", correct: true },
+          { text: "Opóźniony zwrot ujemny ponad 0,05 s w odprowadzeniach V5, V6.", correct: true },
+          { text: "Suma załamka R w odprowadzeniu V1 i załamka S w odprowadzeniu V5 lub V6 większa od 35 mm.", correct: false },
+          { text: "Odcinek ST uniesiony wypukle ku górze z głębokim, symetrycznym załamkiem T w V1–V3.", correct: false },
+          { text: "Opóźniony zwrot ujemny ponad 0,05 s w odprowadzeniach prawokomorowych V1 i V2.", correct: false }
+        ]
+      },
+      {
+        section: "Dział 3: Przerosty jam serca, zaburzenia elektrolitowe i stymulacja",
+        type: "multi",
+        title: "Przerost lewego przedsionka („P mitrale”)",
+        explanation:
+          "Przerost lewego przedsionka wydłuża czas depolaryzacji przedsionków: załamek P jest szeroki (> 0,11 s) i dwugarbny w I i II, a w V1 ma kształt dodatnio-ujemny z fazą ujemną ≥ 0,04 s i głębokości ≥ 1 mm.",
+        options: [
+          { text: "Szeroki > 0,11 s, dwugarbny załamek P w odprowadzeniu I i II.", correct: true },
+          { text: "Dodatnio-ujemny załamek P w V1 (faza ujemna o czasie trwania co najmniej 0,04 s i głębokości 1 mm).", correct: true },
+          { text: "Wysoki > 2,5 mm, spiczasty załamek P w odprowadzeniach II, III i aVF bez wydłużenia czasu trwania.", correct: false },
+          { text: "Szeroki > 0,11 s załamek P wyłącznie w odprowadzeniu aVR i V6.", correct: false },
+          { text: "Ujemno-dodatni załamek P w V1 z fazą dodatnią o głębokości co najmniej 2,5 mm.", correct: false }
+        ]
+      },
+      {
+        section: "Dział 3: Przerosty jam serca, zaburzenia elektrolitowe i stymulacja",
+        type: "multi",
+        title: "Przerost prawego przedsionka („P pulmonale”)",
+        explanation:
+          "Przerost prawego przedsionka zmienia kształt i amplitudę załamka P bez wydłużenia czasu jego trwania: wysoki (> 2,5 mm) załamek P w II, III, aVF oraz płaski lub ujemny załamek P w aVL.",
+        options: [
+          { text: "Wysoki > 2,5 mm załamek P w odprowadzeniach II, III, aVF.", correct: true },
+          { text: "Płaski lub ujemny załamek P w odprowadzeniu aVL.", correct: true },
+          { text: "Szeroki > 0,11 s, dwugarbny załamek P w odprowadzeniach I i II.", correct: false },
+          { text: "Wysoki > 2,5 mm załamek P w odprowadzeniach I, aVL oraz V5–V6.", correct: false },
+          { text: "Dodatnio-ujemny załamek P w V1 z głęboką fazą ujemną > 1 mm.", correct: false }
+        ]
+      },
+      {
+        section: "Dział 3: Przerosty jam serca, zaburzenia elektrolitowe i stymulacja",
+        type: "multi",
+        title: "Hiperkaliemia (wzrost stężenia potasu w osoczu)",
+        explanation:
+          "W hiperkaliemii obserwuje się ostry, wysoki załamek T o skróconym czasie trwania, poszerzenie zespołu QRS, poszerzenie i spłaszczenie załamka P oraz wydłużenie odstępu PQ.",
+        options: [
+          { text: "Ostry, wysoki załamek T o skróconym czasie trwania.", correct: true },
+          { text: "Zespół QRS poszerzony.", correct: true },
+          { text: "Poszerzony i spłaszczony załamek P.", correct: true },
+          { text: "Wydłużenie odstępu PQ.", correct: true },
+          { text: "Spłaszczony lub odwrócony załamek T z wyraźną falą U i skróceniem odstępu PQ.", correct: false },
+          { text: "Wąski, wysoki zespół QRS ze skróceniem odstępu QT.", correct: false },
+          { text: "Wysoki > 2,5 mm, spiczasty załamek P w odprowadzeniach II, III i aVF.", correct: false }
+        ]
+      },
+      {
+        section: "Dział 3: Przerosty jam serca, zaburzenia elektrolitowe i stymulacja",
+        type: "multi",
+        title: "Rytm sztucznego rozrusznika serca",
+        explanation:
+          "Zapis pracy stymulatora charakteryzuje się obecnością iglicy (wąskiego wychylenia prostopadłego do linii izoelektrycznej) oraz elektrycznej odpowiedzi mięśnia serca (wystymulowanego, szerokiego i zniekształconego zespołu QRS lub/i wystymulowanego załamka P).",
+        options: [
+          { text: "Pobudzenia z rozrusznika — iglica (wąskie wychylenie prostopadłe do linii izoelektrycznej).", correct: true },
+          { text: "Elektryczna odpowiedź mięśnia serca (wystymulowany, szeroki i zniekształcony zespół QRS lub (i) wystymulowany załamek P).", correct: true },
+          { text: "Pobudzenia z rozrusznika — szerokie, łagodne wychylenie poprzedzające załamek T.", correct: false },
+          { text: "Wąski, prawidłowy zespół QRS poprzedzony zawsze dwugarbnym załamkiem P.", correct: false },
+          { text: "Brak załamków P oraz obecność fali f o częstotliwości 350–600/min przed każdym zespołem QRS.", correct: false }
+        ]
+      }
+    ];
+
+    let state = [];
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function initState() {
+      state = QUIZ_DATA.map((q) => {
+        if (q.type === "multi") {
+          const shuffledOptions = shuffleArray(q.options);
+          const requiredCount = shuffledOptions.filter((o) => o.correct).length;
+          return {
+            ...q,
+            shuffledOptions,
+            requiredCount,
+            selected: new Set(),
+            solved: false,
+            isPerfect: false
+          };
+        } else {
+          return {
+            ...q,
+            selected: new Set(),
+            solved: false,
+            isPerfect: false
+          };
+        }
+      });
+    }
+
+    function updateScore() {
+      const solvedCount = state.filter((q) => q.solved).length;
+      const perfectCount = state.filter((q) => q.isPerfect).length;
+      document.getElementById("scoreDisplay").textContent =
+        `Ukończono: ${solvedCount} / ${state.length} (Bezbłędnie: ${perfectCount})`;
+    }
+
+    function renderQuiz() {
+      const container = document.getElementById("quizContainer");
+      container.innerHTML = "";
+      let currentSection = "";
+
+      state.forEach((q, qIdx) => {
+        if (q.section !== currentSection) {
+          currentSection = q.section;
+          const secEl = document.createElement("h2");
+          secEl.className = "section-title";
+          secEl.textContent = currentSection;
+          container.appendChild(secEl);
+        }
+
+        const card = document.createElement("div");
+        card.className = "question-card";
+        card.id = `card-${qIdx}`;
+
+        const header = document.createElement("div");
+        header.className = "q-header";
+
+        const title = document.createElement("h3");
+        title.className = "q-title";
+        title.textContent = `${qIdx + 1}. ${q.title}`;
+
+        const hint = document.createElement("span");
+        hint.className = "q-hint";
+        if (q.type === "multi") {
+          const word =
+            q.requiredCount === 1
+              ? "prawidłowy podpunkt"
+              : q.requiredCount < 5
+              ? "prawidłowe podpunkty"
+              : "prawidłowych podpunktów";
+          hint.textContent = `(zaznacz ${q.requiredCount} ${word})`;
+        } else {
+          hint.textContent = "(zaznacz właściwe odprowadzenia i kliknij Sprawdź)";
+        }
+
+        header.appendChild(title);
+        header.appendChild(hint);
+        card.appendChild(header);
+
+        if (q.type === "multi") {
+          const list = document.createElement("div");
+          list.className = "options-list";
+
+          q.shuffledOptions.forEach((opt, optIdx) => {
+            const label = document.createElement("label");
+            label.className = "option-item";
+            label.id = `opt-${qIdx}-${optIdx}`;
+
+            const cb = document.createElement("input");
+            cb.type = "checkbox";
+            cb.onchange = () => toggleMultiOption(qIdx, optIdx, cb.checked);
+
+            const span = document.createElement("span");
+            span.textContent = opt.text;
+
+            label.appendChild(cb);
+            label.appendChild(span);
+            list.appendChild(label);
+          });
+
+          card.appendChild(list);
+        } else {
+          const grid = document.createElement("div");
+          grid.className = "leads-grid";
+
+          ALL_LEADS.forEach((lead) => {
+            const btn = document.createElement("div");
+            btn.className = "lead-btn";
+            btn.id = `lead-${qIdx}-${lead}`;
+            btn.textContent = lead;
+            btn.onclick = () => toggleLead(qIdx, lead);
+            grid.appendChild(btn);
+          });
+
+          card.appendChild(grid);
+
+          const checkBtn = document.createElement("button");
+          checkBtn.className = "btn";
+          checkBtn.id = `btn-check-${qIdx}`;
+          checkBtn.textContent = "Sprawdź";
+          checkBtn.onclick = () => evaluateLeads(qIdx);
+          card.appendChild(checkBtn);
+        }
+
+        const fb = document.createElement("div");
+        fb.className = "feedback-box";
+        fb.id = `fb-${qIdx}`;
+        card.appendChild(fb);
+
+        container.appendChild(card);
+      });
+
+      updateScore();
+    }
+
+    function toggleMultiOption(qIdx, optIdx, isChecked) {
+      const q = state[qIdx];
+      if (q.solved) return;
+
+      const optEl = document.getElementById(`opt-${qIdx}-${optIdx}`);
+      if (isChecked) {
+        q.selected.add(optIdx);
+        optEl.classList.add("selected");
+      } else {
+        q.selected.delete(optIdx);
+        optEl.classList.remove("selected");
+      }
+
+      if (q.selected.size === q.requiredCount) {
+        evaluateMulti(qIdx);
+      }
+    }
+
+    function evaluateMulti(qIdx) {
+      const q = state[qIdx];
+      q.solved = true;
+      let correctPicked = 0;
+
+      q.shuffledOptions.forEach((opt, optIdx) => {
+        const optEl = document.getElementById(`opt-${qIdx}-${optIdx}`);
+        const cb = optEl.querySelector("input");
+        cb.disabled = true;
+        optEl.classList.add("locked");
+        optEl.classList.remove("selected");
+
+        const picked = q.selected.has(optIdx);
+        const span = optEl.querySelector("span");
+
+        if (picked && opt.correct) {
+          correctPicked++;
+          optEl.classList.add("correct-picked");
+          span.innerHTML += ' <span class="badge badge-ok">Dobrze</span>';
+        } else if (picked && !opt.correct) {
+          optEl.classList.add("wrong-picked");
+          span.innerHTML += ' <span class="badge badge-err">Błąd</span>';
+        } else if (!picked && opt.correct) {
+          optEl.classList.add("missed-correct");
+          span.innerHTML += ' <span class="badge badge-miss">Brakowało</span>';
+        }
+      });
+
+      q.isPerfect = correctPicked === q.requiredCount;
+
+      const card = document.getElementById(`card-${qIdx}`);
+      card.classList.add(q.isPerfect ? "solved-perfect" : "solved-partial");
+
+      const fb = document.getElementById(`fb-${qIdx}`);
+      fb.className = `feedback-box visible ${q.isPerfect ? "ok" : "err"}`;
+      fb.innerHTML = `
+        <span class="feedback-title">
+          ${q.isPerfect ? "✓ Świetnie! Wszystkie podpunkty poprawne." : `✗ Trafiono ${correctPicked} z ${q.requiredCount} prawidłowych kryteriów.`}
+        </span>
+        <div>${q.explanation}</div>
+      `;
+
+      updateScore();
+    }
+
+    function toggleLead(qIdx, lead) {
+      const q = state[qIdx];
+      if (q.solved) return;
+
+      const btn = document.getElementById(`lead-${qIdx}-${lead}`);
+      if (q.selected.has(lead)) {
+        q.selected.delete(lead);
+        btn.classList.remove("selected");
+      } else {
+        q.selected.add(lead);
+        btn.classList.add("selected");
+      }
+    }
+
+    function evaluateLeads(qIdx) {
+      const q = state[qIdx];
+      if (q.solved) return;
+
+      q.solved = true;
+      const correctSet = new Set(q.correctLeads);
+      let wrongCount = 0;
+      let missedCount = 0;
+
+      ALL_LEADS.forEach((lead) => {
+        const btn = document.getElementById(`lead-${qIdx}-${lead}`);
+        btn.classList.add("locked");
+        btn.classList.remove("selected");
+
+        const picked = q.selected.has(lead);
+        const isCorrect = correctSet.has(lead);
+
+        if (picked && isCorrect) {
+          btn.classList.add("correct-picked");
+        } else if (picked && !isCorrect) {
+          wrongCount++;
+          btn.classList.add("wrong-picked");
+        } else if (!picked && isCorrect) {
+          missedCount++;
+          btn.classList.add("missed-correct");
+        }
+      });
+
+      const checkBtn = document.getElementById(`btn-check-${qIdx}`);
+      checkBtn.disabled = true;
+      checkBtn.style.opacity = "0.5";
+      checkBtn.style.cursor = "default";
+
+      q.isPerfect = wrongCount === 0 && missedCount === 0;
+
+      const card = document.getElementById(`card-${qIdx}`);
+      card.classList.add(q.isPerfect ? "solved-perfect" : "solved-partial");
+
+      const fb = document.getElementById(`fb-${qIdx}`);
+      fb.className = `feedback-box visible ${q.isPerfect ? "ok" : "err"}`;
+      fb.innerHTML = `
+        <span class="feedback-title">
+          ${q.isPerfect ? "✓ Idealnie! Wskazano dokładnie właściwe odprowadzenia." : "✗ Niezgodność w zaznaczonych odprowadzeniach."}
+        </span>
+        <div><strong>Prawidłowe odprowadzenia:</strong> ${q.correctLeads.join(", ")}. ${q.explanation}</div>
+      `;
+
+      updateScore();
+    }
+
+    function resetQuiz() {
+      initState();
+      renderQuiz();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    initState();
+    renderQuiz();
+  </script>
+</body>
+</html>
